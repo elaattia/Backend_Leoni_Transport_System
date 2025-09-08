@@ -1,0 +1,24 @@
+from django.db import models
+import uuid
+from users.models import User
+
+class Bus(models.Model):
+    matricule = models.CharField(
+        primary_key=True, max_length=20, unique=True
+    ) 
+    reg_number = models.CharField(max_length=50, unique=True)
+    capacity = models.IntegerField()
+    driver = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, limit_choices_to={'role':'DRIVER'})
+    status = models.CharField(max_length=20, choices=[
+        ('ACTIVE','Active'),
+        ('MAINTENANCE','Maintenance'),
+        ('INACTIVE','Inactive')
+    ])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+class Maintenance(models.Model):
+    matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bus = models.ForeignKey(Bus, on_delete=models.CASCADE)
+    date = models.DateField()
+    type = models.CharField(max_length=100)
+    notes = models.TextField(null=True, blank=True)
