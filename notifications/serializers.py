@@ -13,3 +13,8 @@ class MessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Message
         fields = '__all__'
+
+    def validate_content(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Le contenu du message ne peut pas être vide.")
+        return value

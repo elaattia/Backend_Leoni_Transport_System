@@ -6,4 +6,6 @@ router = DefaultRouter()
 router.register(r'buses', BusViewSet, basename='bus')
 router.register(r'maintenance', MaintenanceViewSet, basename='maintenance')
 
-urlpatterns = router.urls
+urlpatterns = [
+    path('', include(router.urls)),
+]

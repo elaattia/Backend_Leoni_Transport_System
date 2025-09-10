@@ -16,9 +16,15 @@ class Bus(models.Model):
     ])
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return f"{self.matricule} - {self.reg_number}"
+
 class Maintenance(models.Model):
     matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     bus = models.ForeignKey(Bus, on_delete=models.CASCADE)
     date = models.DateField()
     type = models.CharField(max_length=100)
     notes = models.TextField(null=True, blank=True)
+
+    def __str__(self):
+        return f"Maintenance {self.type} - {self.bus.matricule}"

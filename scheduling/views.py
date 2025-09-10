@@ -1,13 +1,26 @@
 from rest_framework import viewsets, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from .models import Reservation, AttendanceLog
+from .models import Reservation, AttendanceLog,BusRouteAssignment
 from .serializers import ReservationSerializer, AttendanceLogSerializer
+from django.db.models import Count
+from routes.models import Stop, BusRouteAssignment
+from buses.models import Bus
+from math import radians, sin, cos, sqrt, atan2
 
 class ReservationViewSet(viewsets.ModelViewSet):
     queryset = Reservation.objects.all()
     serializer_class = ReservationSerializer
     permission_classes = [IsAuthenticated]
+
+    # Fonction pour calculer la distance Haversine entre deux coordonnées GPS
+    def haversine_distance(self, lat1, lon1, lat2, lon2):
+        R = 6371  # rayon de la Terre en km
+        dlat = radians(lat2 - lat1)
+        dlon = radians(lon2 - lon1)
+        a = sin(dlat/2)**2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon/2)**2
+        c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        return R * c
 
     def create(self, request, *args, **kwargs):
         data = request.data.copy()
@@ -15,13 +28,69 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if request.user.role == "EMPLOYEE":
             data["emp"] = str(request.user.matricule)
 
+            origin_stop_id = data.get("origin_stop")
+            dest_stop_id = data.get("destination_stop")
+            date = data.get("date")
+
+            if not origin_stop_id or not dest_stop_id or not date:
+                return Response({"error": "Origine, destination et date requis"}, status=400)
+
+            # 1️⃣ Identifier les stops et la route
+            try:
+                origin_stop = Stop.objects.get(matricule=origin_stop_id)
+                dest_stop = Stop.objects.get(matricule=dest_stop_id)
+            except Stop.DoesNotExist:
+                return Response({"error": "Stop invalide"}, status=400)
+
+            if origin_stop.route != dest_stop.route:
+                return Response({"error": "Les stops ne sont pas sur la même route"}, status=400)
+
+            route = origin_stop.route
+
+            # 2️⃣ Récupérer tous les assignments disponibles pour cette date et route
+            assignments = BusRouteAssignment.objects.filter(date_time=date, route=route).select_related('bus')
+
+            if not assignments.exists():
+                return Response({"error": "Aucune assignation disponible pour cette route à cette date"}, status=400)
+
+            # 3️⃣ Calculer la capacité restante pour chaque bus
+            bus_options = []
+            for assignment in assignments:
+                reservations_count = Reservation.objects.filter(assignment=assignment, status="CONFIRMED").count()
+                remaining_seats = assignment.bus.capacity - reservations_count
+                if remaining_seats > 0:
+                    # Calcul Haversine depuis le premier stop du bus jusqu'au stop d'origine de l'employé
+                    bus_first_stop = assignment.route.stops.order_by('order').first()
+                    distance = self.haversine_distance(
+                        origin_stop.latitude, origin_stop.longitude,
+                        bus_first_stop.latitude, bus_first_stop.longitude
+                    )
+                    bus_options.append({
+                        "assignment": assignment,
+                        "remaining_seats": remaining_seats,
+                        "distance": distance
+                    })
+
+            if not bus_options:
+                return Response({"error": "Tous les bus pour cette route sont complets"}, status=400)
+
+            # 4️⃣ Trier par distance puis par nombre de places restantes
+            bus_options.sort(key=lambda x: (x["distance"], -x["remaining_seats"]))
+
+            # 5️⃣ Choisir le meilleur bus
+            best_assignment = bus_options[0]["assignment"]
+            data["assignment"] = str(best_assignment.matricule)
+
+            # 6️⃣ Recommandation top 3 bus
+            recommended_assignments = [b["assignment"].matricule for b in bus_options[:3]]
+
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-
-
+        response_data = serializer.data
+        response_data["recommended_assignments"] = recommended_assignments
+        return Response(response_data, status=status.HTTP_201_CREATED)
 
 class AttendanceLogViewSet(viewsets.ModelViewSet):
     queryset = AttendanceLog.objects.all()

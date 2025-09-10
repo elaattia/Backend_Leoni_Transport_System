@@ -7,6 +7,8 @@ class IsAdmin(BasePermission):
 class IsDriver(BasePermission):
     def has_permission(self, request, view):
         return request.user.is_authenticated and request.user.role == "DRIVER"
+    
+    
 
 class IsEmployee(BasePermission):
     def has_permission(self, request, view):

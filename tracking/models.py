@@ -9,3 +9,6 @@ class Tracking(models.Model):
     longitude = models.FloatField()
     speed = models.FloatField()
     timestamp = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.bus.reg_number} - {self.latitude},{self.longitude} @ {self.timestamp}"

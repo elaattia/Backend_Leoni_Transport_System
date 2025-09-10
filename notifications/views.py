@@ -5,6 +5,8 @@ from .serializers import NotificationSerializer, MessageSerializer
 from users.permissions import IsAdmin
 from users.models import User
 from django.db.models import Q
+from rest_framework.response import Response
+from rest_framework import status
 
 class NotificationViewSet(viewsets.ModelViewSet):
     queryset = Notification.objects.all().order_by("-sent_at")
@@ -29,16 +31,18 @@ class MessageViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         if self.request.user.role == "EMPLOYEE":
-            # inclure admins + superusers
+            # Envoyer à tous les admins
             admins = User.objects.filter(Q(role="ADMIN") | Q(is_superuser=True))
             if not admins.exists():
-                raise ValueError("Aucun admin trouvé pour recevoir le message")
+                return Response({"error": "Aucun admin disponible"}, status=status.HTTP_400_BAD_REQUEST)
 
+            messages = []
             for admin in admins:
-                Message.objects.create(
+                messages.append(Message(
                     sender=self.request.user,
                     receiver=admin,
                     content=serializer.validated_data['content']
-                )
+                ))
+            Message.objects.bulk_create(messages)
         else:
             serializer.save(sender=self.request.user)

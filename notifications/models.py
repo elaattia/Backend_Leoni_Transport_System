@@ -18,6 +18,9 @@ class Notification(models.Model):
     ])
     sent_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return f"{self.type} to {self.user.name} @ {self.sent_at}"
+
 class Message(models.Model):
     matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     sender = models.ForeignKey(User, related_name="sent_messages", on_delete=models.CASCADE)
@@ -29,3 +32,6 @@ class Message(models.Model):
         ('READ','Read'),
         ('ARCHIVED','Archived')
     ],default="SENT")
+
+    def __str__(self):
+        return f"{self.sender.name} -> {self.receiver.name} @ {self.timestamp}"

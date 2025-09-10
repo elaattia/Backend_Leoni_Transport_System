@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
+import uuid
 
 class UserManager(BaseUserManager):
     def create_user(self, matricule, email, password=None, **extra_fields):
@@ -44,7 +45,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         return f"{self.matricule} - {self.name}"
 
 class EmergencyContact(models.Model):
-    matricule = models.UUIDField(primary_key=True, editable=False)  # UUID
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     driver = models.ForeignKey(User, on_delete=models.CASCADE, limit_choices_to={'role':'DRIVER'})
     name = models.CharField(max_length=100)
     phone_number = models.CharField(max_length=20)

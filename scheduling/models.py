@@ -15,6 +15,9 @@ class Reservation(models.Model):
         ('WAITING','Waiting')
     ],default="WAITING")
 
+    def __str__(self):
+        return f"Reservation {self.matricule} - {self.emp.name} ({self.status})"
+
 class AttendanceLog(models.Model):
     matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     emp = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -25,3 +28,6 @@ class AttendanceLog(models.Model):
         ('ABSENT','Absent')
     ])
     timestamp = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.emp.name} - {self.status} on {self.timestamp}"

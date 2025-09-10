@@ -13,7 +13,14 @@ from users.permissions import IsAdmin, IsDriver
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [AllowAny]
+    def get_permissions(self):
+        # Seul l'admin peut créer d'autres utilisateurs
+        if self.request.method == "POST" and self.request.user.is_authenticated:
+            return [IsAdmin()]
+        return [AllowAny()]  # Premier admin peut s'inscrire librement
+
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
 # ✅ Login
 class LoginView(generics.GenericAPIView):

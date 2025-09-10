@@ -13,6 +13,16 @@ class RouteSerializer(serializers.ModelSerializer):
         model = Route
         fields = '__all__'
 
+    def validate_distance(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("La distance doit être positive")
+        return value
+
+    def validate_est_time(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Le temps estimé doit être positif")
+        return value
+
 class BusRouteAssignmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = BusRouteAssignment

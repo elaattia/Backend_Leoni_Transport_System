@@ -9,6 +9,8 @@ from scheduling.models import Reservation, AttendanceLog
 from buses.models import Maintenance, Bus
 from django_filters.rest_framework import DjangoFilterBackend
 from datetime import datetime, timedelta
+from django.db.models import Sum, Avg
+
 
 # ✅ Feedback (employés peuvent créer, admin peut lire tout)
 class FeedbackViewSet(viewsets.ModelViewSet):
