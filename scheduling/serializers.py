@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Reservation, AttendanceLog
+from .models import RouteRequest
 
 class ReservationSerializer(serializers.ModelSerializer):
     class Meta:
@@ -16,3 +17,9 @@ class AttendanceLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AttendanceLog
         fields = '__all__'
+
+class RouteRequestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RouteRequest
+        fields = '__all__'
+        read_only_fields = ['employee', 'status', 'admin_response', 'created_at']

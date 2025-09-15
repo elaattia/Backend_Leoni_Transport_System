@@ -3,9 +3,12 @@ from .models import Notification, Message
 from users.models import User
 
 class NotificationSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source="user.name", read_only=True)
+    user_matricule = serializers.CharField(source="user.matricule", read_only=True)
     class Meta:
         model = Notification
-        fields = '__all__'
+        fields = ['matricule', 'type', 'message', 'user', 'cible_role', 'status', 'sent_at', 'user_name', 'user_matricule', 'viewed_by']
+        read_only_fields = ['sent_at', 'user_name', 'user_matricule']
 
 class MessageSerializer(serializers.ModelSerializer):
     sender = serializers.HiddenField(default=serializers.CurrentUserDefault())

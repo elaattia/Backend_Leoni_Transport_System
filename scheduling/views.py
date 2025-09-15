@@ -1,21 +1,25 @@
 from rest_framework import viewsets, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from .models import Reservation, AttendanceLog,BusRouteAssignment
-from .serializers import ReservationSerializer, AttendanceLogSerializer
+from rest_framework.decorators import action
+from .models import Reservation, AttendanceLog,BusRouteAssignment,RouteRequest
+from .serializers import ReservationSerializer, AttendanceLogSerializer,RouteRequestSerializer
 from django.db.models import Count
 from routes.models import Stop, BusRouteAssignment
 from buses.models import Bus
 from math import radians, sin, cos, sqrt, atan2
+from rest_framework.response import Response
+from users.permissions import IsAdmin, IsEmployee
+from notifications.models import Notification
+from notifications.serializers import NotificationSerializer
 
 class ReservationViewSet(viewsets.ModelViewSet):
     queryset = Reservation.objects.all()
     serializer_class = ReservationSerializer
     permission_classes = [IsAuthenticated]
 
-    # Fonction pour calculer la distance Haversine entre deux coordonnées GPS
     def haversine_distance(self, lat1, lon1, lat2, lon2):
-        R = 6371  # rayon de la Terre en km
+        R = 6371  
         dlat = radians(lat2 - lat1)
         dlon = radians(lon2 - lon1)
         a = sin(dlat/2)**2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon/2)**2
@@ -35,7 +39,6 @@ class ReservationViewSet(viewsets.ModelViewSet):
             if not origin_stop_id or not dest_stop_id or not date:
                 return Response({"error": "Origine, destination et date requis"}, status=400)
 
-            # 1️⃣ Identifier les stops et la route
             try:
                 origin_stop = Stop.objects.get(matricule=origin_stop_id)
                 dest_stop = Stop.objects.get(matricule=dest_stop_id)
@@ -47,19 +50,16 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
             route = origin_stop.route
 
-            # 2️⃣ Récupérer tous les assignments disponibles pour cette date et route
             assignments = BusRouteAssignment.objects.filter(date_time=date, route=route).select_related('bus')
 
             if not assignments.exists():
                 return Response({"error": "Aucune assignation disponible pour cette route à cette date"}, status=400)
 
-            # 3️⃣ Calculer la capacité restante pour chaque bus
             bus_options = []
             for assignment in assignments:
                 reservations_count = Reservation.objects.filter(assignment=assignment, status="CONFIRMED").count()
                 remaining_seats = assignment.bus.capacity - reservations_count
                 if remaining_seats > 0:
-                    # Calcul Haversine depuis le premier stop du bus jusqu'au stop d'origine de l'employé
                     bus_first_stop = assignment.route.stops.order_by('order').first()
                     distance = self.haversine_distance(
                         origin_stop.latitude, origin_stop.longitude,
@@ -74,14 +74,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
             if not bus_options:
                 return Response({"error": "Tous les bus pour cette route sont complets"}, status=400)
 
-            # 4️⃣ Trier par distance puis par nombre de places restantes
             bus_options.sort(key=lambda x: (x["distance"], -x["remaining_seats"]))
 
-            # 5️⃣ Choisir le meilleur bus
             best_assignment = bus_options[0]["assignment"]
             data["assignment"] = str(best_assignment.matricule)
 
-            # 6️⃣ Recommandation top 3 bus
             recommended_assignments = [b["assignment"].matricule for b in bus_options[:3]]
 
         serializer = self.get_serializer(data=data)
@@ -96,3 +93,57 @@ class AttendanceLogViewSet(viewsets.ModelViewSet):
     queryset = AttendanceLog.objects.all()
     serializer_class = AttendanceLogSerializer
     permission_classes = [IsAuthenticated]
+
+
+
+class RouteRequestViewSet(viewsets.ModelViewSet):
+    queryset = RouteRequest.objects.all().order_by('-created_at')
+    serializer_class = RouteRequestSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "EMPLOYEE":
+            return RouteRequest.objects.filter(employee=user).order_by('-created_at')
+        elif user.role == "ADMIN":
+            return RouteRequest.objects.all().order_by('-created_at')
+        return RouteRequest.objects.none()
+
+    def perform_create(self, serializer):
+        instance = serializer.save(employee=self.request.user)
+        Notification.objects.create(
+            type="RESERVATION_REQUEST",
+            message=f"Nouvelle demande de trajet de {self.request.user.name} sur la route {instance.route.name} {instance.date} {instance.time}",
+            cible_role="ADMIN"
+        )
+
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsAdmin])
+    def respond(self, request, pk=None):
+        req = self.get_object()
+        action_type = request.data.get("action")
+        response_text = request.data.get("response", "")
+
+        if action_type == "accept":
+            req.status = "ACCEPTED"
+            req.admin_response = response_text
+            req.save()
+            Notification.objects.create(
+                type="RESERVATION_RESPONSE",
+                message=f"Votre demande de trajet a été acceptée pour la route {req.route.name} le {req.date} à {req.time}. {response_text}",
+                user=req.employee,
+                status="SENT"
+            )
+        elif action_type == "reject":
+            req.status = "REJECTED"
+            req.admin_response = response_text
+            req.save()
+            Notification.objects.create(
+                type="RESERVATION_RESPONSE",
+                message=f"Votre demande de trajet a été refusée pour la route {req.route.name} le {req.date} à {req.time}. {response_text}",
+                user=req.employee,
+                status="SENT"
+            )
+        else:
+            return Response({"error": "Action non supportée"}, status=400)
+        return Response({"status": req.status})

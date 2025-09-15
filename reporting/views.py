@@ -12,7 +12,6 @@ from datetime import datetime, timedelta
 from django.db.models import Sum, Avg
 
 
-# ✅ Feedback (employés peuvent créer, admin peut lire tout)
 class FeedbackViewSet(viewsets.ModelViewSet):
     queryset = Feedback.objects.all()
     serializer_class = FeedbackSerializer
@@ -26,7 +25,6 @@ class FeedbackViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         feedback = serializer.save(emp=self.request.user)
-        # Log automatique
         from .models import ActionLog
         ActionLog.objects.create(
             action_type="CREATE_FEEDBACK",
@@ -34,36 +32,29 @@ class FeedbackViewSet(viewsets.ModelViewSet):
             description=f"Feedback créé pour la réservation {feedback.reservation.matricule} par {self.request.user.matricule}"
         )
 
-# ✅ Optimization Results (consulté seulement par admin)
 class OptimizationResultViewSet(viewsets.ModelViewSet):
     queryset = OptimizationResult.objects.all()
     serializer_class = OptimizationResultSerializer
     permission_classes = [IsAuthenticated, IsAdmin]
 
-# ✅ Summary reporting
 class ReportingSummaryView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated, IsAdmin]
 
     def get(self, request, *args, **kwargs):
-        # Réservations et présences
         total_reservations = Reservation.objects.count()
         total_attendance = AttendanceLog.objects.filter(status="PRESENT").count()
         total_absences = AttendanceLog.objects.filter(status="ABSENT").count()
         
-        # Feedback
         total_feedback = Feedback.objects.count()
         avg_rating = Feedback.objects.aggregate(Avg("rating"))["rating__avg"] or 0
 
-        # Buses
         total_buses = Bus.objects.count()
         buses_in_maintenance = Maintenance.objects.count()
         buses_in_use = Reservation.objects.values('assignment__bus').distinct().count()
 
-        # Optimisation
         total_savings = OptimizationResult.objects.aggregate(total_savings=Sum("savings"))["total_savings"] or 0
         avg_cost = OptimizationResult.objects.aggregate(avg_cost=Avg("total_cost"))["avg_cost"] or 0
 
-        # Planification semaine/mois
         today = datetime.today()
         week_start = today - timedelta(days=today.weekday())
         week_end = week_start + timedelta(days=6)

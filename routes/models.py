@@ -33,20 +33,21 @@ class Stop(models.Model):
         return total_distance / speed_kmh * 60
 
     def distance_to_next(self):
-        # Retourne la distance en km jusqu’au stop suivant (simplifié)
         next_stop = self.route.stops.filter(order=self.order + 1).first()
         if not next_stop:
             return 0
-        # formule simplifiée : distance euclidienne
         dx = next_stop.latitude - self.latitude
         dy = next_stop.longitude - self.longitude
-        return ((dx**2 + dy**2)**0.5) * 111  # approx km
+        return ((dx**2 + dy**2)**0.5) * 111  
 
 class BusRouteAssignment(models.Model):
     matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    bus = models.ForeignKey(Bus, on_delete=models.CASCADE)
-    route = models.ForeignKey(Route, on_delete=models.CASCADE)
+    bus = models.ForeignKey(Bus, on_delete=models.CASCADE, related_name="assignments")
+    route = models.ForeignKey(Route, on_delete=models.CASCADE, related_name="assignments")
     date_time = models.DateTimeField()
+
+    class Meta:
+        ordering = ["date_time"]
 
     def __str__(self):
         return f"{self.bus.matricule} assigned to {self.route.name} on {self.date_time}"

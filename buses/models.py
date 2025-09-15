@@ -20,11 +20,26 @@ class Bus(models.Model):
         return f"{self.matricule} - {self.reg_number}"
 
 class Maintenance(models.Model):
+    STATUT_CHOICES = (
+        ('PREVUE', 'Prévue'),
+        ('EN_COURS', 'En cours'),
+        ('TERMINEE', 'Terminée'),
+    )
+    TYPE_CHOICES = (
+        ('Préventive', 'Préventive'),
+        ('Corrective', 'Corrective'),
+        ('Réglementaire', 'Réglementaire'),
+        ('Prédictive', 'Prédictive'),
+        ('Rénovation', 'Rénovation'),
+    )
     matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     bus = models.ForeignKey(Bus, on_delete=models.CASCADE)
-    date = models.DateField()
-    type = models.CharField(max_length=100)
-    notes = models.TextField(null=True, blank=True)
+    type = models.CharField(max_length=100, choices=TYPE_CHOICES)
+    description = models.TextField(null=True, blank=True)
+    date_prevue = models.DateField()
+    date_effective = models.DateField(null=True, blank=True)
+    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='PREVUE')
+    cout = models.FloatField(null=True, blank=True)
 
     def __str__(self):
         return f"Maintenance {self.type} - {self.bus.matricule}"

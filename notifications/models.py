@@ -4,22 +4,26 @@ from users.models import User
 
 class Notification(models.Model):
     matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
-    type = models.CharField(max_length=20, choices=[
-        ('ALERT','Alert'),
-        ('MESSAGE','Message'),
-        ('REMINDER','Reminder')
+    type = models.CharField(max_length=30, choices=[
+        ('ALERT', 'Alerte'),
+        ('MESSAGE', 'Message'),
+        ('REMINDER', 'Rappel'),
+        ('RESERVATION_REQUEST', 'Demande de réservation'),
+        ('RESERVATION_RESPONSE', 'Réponse réservation'),
     ])
     message = models.TextField()
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="notifications") 
+    cible_role = models.CharField(max_length=20, null=True, blank=True)  
     status = models.CharField(max_length=20, choices=[
-        ('SENT','Sent'),
-        ('PENDING','Pending'),
-        ('READ','Read')
-    ])
+        ('SENT','Envoyé'),
+        ('PENDING','En attente'),
+        ('READ','Lu')
+    ], default="SENT")
     sent_at = models.DateTimeField(auto_now_add=True)
+    viewed_by = models.ManyToManyField(User, related_name='viewed_notifications', blank=True)
 
     def __str__(self):
-        return f"{self.type} to {self.user.name} @ {self.sent_at}"
+        return f"{self.get_type_display()} to {self.user or self.cible_role} @ {self.sent_at}"
 
 class Message(models.Model):
     matricule = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
